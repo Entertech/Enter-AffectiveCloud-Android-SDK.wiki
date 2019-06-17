@@ -35,26 +35,26 @@
 - HR：心率数据
 
 ## 情感计算服务
-- 愉悦度计算
-    - 需要客户端提供脑电数据
-- 放松度计算
-    - 需要客户端提供脑电数据
-- 压力值计算
-    - 需要客户端提供心电数据
+- 注意力
+- 放松度
+- 压力值
+- 激活度
+- 愉悦度
+- 睡眠服务
 
 ## 接入注意事项
 1. 需要在情感云平台申请账号，并创建应用
-2. 接口使用WebSocket协议通信
+2. 接口使用 WebSocket 协议通信
 
 ## 测试服务器地址
-ws://47.103.77.211:8000/ws/algorithm/v0.1/
+wss://test.affectivecloud.com/ws/algorithm/v0.1/
 
 ## 版本
 当前版本: v0.1
 
 - v0.1
     - 当前版本为初始版本
-    - 提供：愉悦度、放松度、压力值计算服务
+    - 提供：愉悦度、放松度、压力值、激活度、愉悦度、睡眠计算服务
 
 ---
 
@@ -64,7 +64,7 @@ ws://47.103.77.211:8000/ws/algorithm/v0.1/
 **Request结构体** 
 
 - services【必填，多选用","分隔】
-    - 服务类型：session、bio_data、attention、relaxation、pressure等
+    - 服务类型：session、biodata、affective等
 - op【必填】
     - 请求操作：start、restore、process、finish等
 - args
@@ -87,6 +87,7 @@ ws://47.103.77.211:8000/ws/algorithm/v0.1/
 ## 协议注意事项
 - 所有数据传输都需要做gzip压缩
 - 请求数据计算服务必须先进行会话认证
+- 以下协议中加 "" 的为字符串，不加的为变量名
 
 ---
 
@@ -106,7 +107,7 @@ session|create|认证并创建会话
 
 ```Python
 {
-    "services": "session"
+    "services": "session",
     "op": "create",
     "kwargs": {
         "app_key": app_key, # 云后台生成的APP Key
@@ -165,7 +166,7 @@ user_id 为开发者 app 内的唯一用户 id 经过 md5 哈希之后的值。�
 
 ```Python
 {
-    "services": "session"
+    "services": "session",
     "op": "restore",
     "kwargs": {
         "app_key": app_key, # 云后台生成的APP Key
@@ -195,7 +196,7 @@ user_id 为开发者 app 内的唯一用户 id 经过 md5 哈希之后的值。�
 
 ```Python
 {
-    "services": "session"
+    "services": "session",
     "op": "close"
 }
 ```
@@ -233,13 +234,21 @@ biodata|init|启动、初始化生物数据基础分析服务
 
 ```Python
 {
-    "services": "biodata"
+    "services": "biodata",
     "op": "init",
     "kwargs": {
-        "type": "bio_data_type1,bio_data_typeN" # 需要初始化的生物数据分析服务类型，eeg、hr等
+        "bio_data_type": [ 
+            bio_data_type1,  # 需要初始化的生物数据分析服务类型，eeg、hr
+            bio_data_typeN
+        ]
     }
 }
 ```
+
+| 类型 | 值 |
+| --- | --- |
+| bio_data_type | eeg |
+|  | hr |
 
 **Response** 
 
@@ -250,12 +259,20 @@ biodata|init|启动、初始化生物数据基础分析服务
         "services": "biodata",
         "op": "init"
     },
-    "data": "bio_data_type1,bio_data_typeN" # 已经初始化的生物数据分析服务类型
+    "data": {
+        "bio_data_type": [
+            bio_data_type1, # 已经初始化的生物数据分析服务类型
+            bio_data_typeN
+        ]
+    }
 }
 ```
 
 ## Biodata Subscribe
 订阅生物数据分析服务的实时数据。分析返回值为可选服务，如果你需要实时接收分析返回的值，则开启此订阅，并配置要返回的参数。具体参数见下表。
+- 注意：Subscribe有两种Response
+    - 订阅成功Response
+    - 订阅数据Response
 
 **实时生物数据分析返回值表格**
 
@@ -269,14 +286,14 @@ biodata|init|启动、初始化生物数据基础分析服务
 |  | eeg_delta_power | float | [0, 1] | 脑电δ频段能量占比 |
 |  | eeg_gamma_power | float | [0, 1] | 脑电γ频段能量占比 |
 |  | eeg_progress | float | [0, 100] | 脑电信号质量进度，未达到100时表明脑电信号质量不佳，达到100时脑电信号质量良好 |
-| hr | hr | float | [0, 255] | 心率值 |
+| hr | hr | int | [0, 255] | 心率值 |
 |  | hrv | float | [0, 255] | 心率变异性 |
 
 **Request** 
 
 ```Python
 {
-    "services": "biodata"
+    "services": "biodata",
     "op": "subscribe",
     "kwargs": {
         bio_data_type1: [ # 生物数据类型，eeg、hr等
@@ -289,7 +306,8 @@ biodata|init|启动、初始化生物数据基础分析服务
 }
 ```
 
-**Response** 
+**订阅状态Response** 
+
 
 ```Python
 {
@@ -299,20 +317,19 @@ biodata|init|启动、初始化生物数据基础分析服务
         "op": "subscribe"
     },
     "data": {
-        "type": type,   # Response 数据类型 "subscribes": 当前订阅的数据类型 "data": 订阅数据流
-        bio_data_type1: [ # 生物数据类型，eeg、hr等
+        "sub_" + bio_data_type1 + "_fields": [ # bio_data_type1: 生物数据类型，eeg、hr等
             data_type1, data_typeN  # 详见 实时生物数据分析返回值表 参数 列
         ],
-        bio_data_typeN: [
+        "sub_" + bio_data_typeN + "_fields": [
             data_type1, data_typeN,
         ]
     }
 }
 ```
 
-**Response** 
+**订阅数据Response** 
 
-返回的数据取决于 Basic Data Subscribe 时设置的数据。
+返回的数据取决于 Subscribe 时设置的数据。
 
 ```Python
 {
@@ -322,7 +339,6 @@ biodata|init|启动、初始化生物数据基础分析服务
         "op": "subscribe"
     },
     "data": {
-        "type": type,   # Response数据类型 "subscribes": 当前订阅的数据类型 "data": 订阅数据流
         bio_data_type1: {  # 生物数据类型，eeg、hr等
             data_type1: data1,    # 详见 实时生物数据分析返回值表
             data_typeN: dataN,
@@ -342,7 +358,7 @@ biodata|init|启动、初始化生物数据基础分析服务
 
 ```Python
 {
-    "services": "biodata"
+    "services": "biodata",
     "op": "unsubscribe",
     "kwargs": {
         bio_data_type1: [ # 要取消订阅的生物数据类型，eeg、hr等
@@ -365,10 +381,10 @@ biodata|init|启动、初始化生物数据基础分析服务
         "op": "unsubscribe"
     },
     "data": {
-        bio_data_type1: [ # 正在订阅的生物数据类型，eeg、hr等
+        "sub_" + bio_data_type1 + "_fields": [ # bio_data_type1: 正在订阅的生物数据类型，eeg、hr等
             data_type1, data_typeN
         ],
-        bio_data_typeN: [
+        "sub_" + bio_data_typeN + "_fields": [
             data_type1, data_typeN,
         ]
     }
@@ -387,7 +403,7 @@ bio_data_type |描述 | 客户端每次上传拼接包数 | 从硬件接收数�
 
 ```Python
 {
-    "services": "biodata"
+    "services": "biodata",
     "op": "upload",
     "kwargs": {
         bio_data_type1: data, # bio_data_type1 生物数据类型, 如 eeg、hr等; data: 拼接后的生物数据包，见上表
@@ -411,20 +427,23 @@ bio_data_type |描述 | 客户端每次上传拼接包数 | 从硬件接收数�
 | hr | hr_avg | float | [0, 255] | 心率平均值 |
 |  | hr_max | float | [0, 255] | 心率最大值 |
 |  | hr_min | float | [0, 255] | 心率最小值 |
-|  | hr_rec | list[float] | [0, 255]*k, (k≥20) | 心率值全程记录 |
+|  | hr_rec | list[int] | [0, 255]*k, (k≥20) | 心率值全程记录 |
 |  | hrv_rec | list[float] | [0, 255]*k, (k≥20) | 心率变异性全程记录 |
+|  | hrv_avg | float | [0, 255] | 心率变异性平均值 |
 
 
 **Request** 
 
 ```Python
 {
-    "services": "biodata"
+    "services": "biodata",
     "op": "report",
-    "kwargs": [
-        bio_data_type1,   # 生物数据类型，eeg、hr等
-        bio_data_typeN
-    ]
+    "kwargs": {
+        "bio_data_type": [
+            bio_data_type1,   # 生物数据类型，eeg、hr等
+            bio_data_typeN
+        ]
+    }
 }
 ```
 
@@ -468,14 +487,29 @@ affective|start|启动、初始化情感计算服务
 ## Affective Start
 启动情感云计算服务。
 
+**情感云计算服务和参数项**
+
+| 服务类型</br>cloud_service | 数据类型</br>data_type | 类型 | 取值范围 | 说明 |
+| :---: | :---: | :---: | :---: | :---: |
+| attention | attention | float | [0, 100] | 注意力值，数值越高代表注意力越高 |
+| relaxation | relaxation | float | [0, 100] | 放松度值，数值越高代表放松度越高 |
+| pressure | pressure | float | [0, 100] | 压力水平值，数值越高代表压力水平越高 |
+| pleasure | pleasure | float | [0, 100] | 愉悦度值，数值越高代表情绪愉悦度越高 |
+| arousal | arousal | float | [0, 100] | 激活度值，数值越高代表情绪激活度越高 |
+| sleep | sleep_degree | float | [0, 100] | 睡眠程度，数值越小代表睡得越深 |
+| | sleep_state | int | {0, 1} | 睡眠状态，0 表示未入睡，1 表示已入睡 |
+
 **Request** 
 
 ```Python
 {
-    "services": "affective"
+    "services": "affective",
     "op": "start",
     "kwargs": {
-        "type": "cloud_service1,cloud_serviceN" # 云计算服务类型，attention、relaxation、pressure等
+        "cloud_services": [
+            cloud_service1, # 云计算服务类型，attention、relaxation、pressure等
+            cloud_serviceN
+        ]
     }
 }
 ```
@@ -490,32 +524,32 @@ affective|start|启动、初始化情感计算服务
         "services": "affective",
         "op": "start"
     },
-    "data": "cloud_service1,cloud_serviceN" # 已启动的云计算服务类型
+    "data": {
+        "cloud_service": [
+            cloud_service1, # 已启动的云计算服务类型
+            cloud_serviceN
+        ]
+    }
 }
 ```
 
 ## Affective Subscribe
 订阅情感云计算服务实时数据。分析返回值为可选服务，如果你需要实时接收分析返回的值，则开启此订阅，并配置要返回的参数。具体参数见下表。
+- 注意：Subscribe有两种Response
+    - 订阅成功Response
+    - 订阅数据Response
 
 注意：服务需要在后台开通相关权限才可访问。
-
-**实时情感云计算服务数据表**
-
-| 类别 | 参数 | 类型 | 取值范围 | 说明 |
-| :---: | :---: | :---: | :---: | :---: |
-| attention | attention | float | [0, 100] | 注意力值 |
-| relaxation | relaxation | float | [0, 100] | 放松度值 |
-| pressure | pressure | float | [0, 100] | 压力水平值 |
 
 **Request** 
 
 ```Python
 {
-    "services": "affective"
+    "services": "affective",
     "op": "subscribe",
     "kwargs": {
         cloud_service1: [   # 云计算服务类型，attention、relaxation、pressure等
-            data_type1, data_type2, data_typeN  # 数据类型|详见 实时情感云计算服务数据表 参数 列
+            data_type1, data_type2, data_typeN  # 数据类型，详见情感云计算服务 参数 列
         ],
         cloud_serviceN: [
             data_type1, data_type2, data_typeN
@@ -524,7 +558,7 @@ affective|start|启动、初始化情感计算服务
 }
 ```
 
-**Response** 
+**订阅状态Response** 
 订阅成功后的状态返回值。会返回所有正在订阅中的计算服务。
 
 ```Python
@@ -535,18 +569,17 @@ affective|start|启动、初始化情感计算服务
         "op": "subscribe"
     },
     "data": {
-        "type": type,   # Response数据类型 "subscribes": 当前订阅的数据类型 "data": 订阅数据流
-        cloud_service1: [   # 生物数据类型，attention、relaxation、pressure等
-            data_type1, data_typeN, # 已订阅数据，详见 实时情感云计算服务数据表 参数列
+        "sub_" + cloud_service1 + "_fields": [   # cloud_service1: 云计算服务类型，attention、relaxation、pressure等
+            data_type1, data_typeN, # 已订阅数据，详见情感云计算服务参数列
         ]
-        cloud_serviceN: [
+        "sub_" + cloud_serviceN + "_fields": [
             data_type1, data_typeN,
         ]
     }
 }
 ```
 
-**Response** 
+**订阅数据Response** 
 
 返回的数据取决于 Affective Subscribe 时设置的数据。
 
@@ -558,14 +591,14 @@ affective|start|启动、初始化情感计算服务
         "op": "subscribe"
     },
     "data": {
-        "type": type,   # Response数据类型 "subscribes": 当前订阅的数据类型 "data": 订阅数据流
-        cloud_service1: {   # 生物数据类型，attention、relaxation、pressure等
-            data_type1: data1,  # 数据类型、数据包，详见 实时情感云计算服务数据表 
-            data_typeN: dataN,
-        },
-        cloud_serviceN: {
-            data_type1: data1,
-            data_typeN: dataN,
+            cloud_service1: {   # 云计算服务数据类型，attention、relaxation、pressure等
+                data_type1: data1,  # 数据类型、数据包，详见情感云计算服务数据表
+                data_typeN: dataN,
+            },
+            cloud_serviceN: {
+                data_type1: data1,
+                data_typeN: dataN,
+            }
         }
     }
 }
@@ -578,11 +611,11 @@ affective|start|启动、初始化情感计算服务
 
 ```Python
 {
-    "services": "affective"
+    "services": "affective",
     "op": "unsubscribe",
     "kwargs": {
         cloud_service1: [   # 云计算服务类型，attention、relaxation、pressure等
-            data_type1, data_type2, data_typeN  # 数据类型|详见 实时情感云计算服务数据表 参数 列
+            data_type1, data_type2, data_typeN  # 数据类型，详见情感云计算服务参数列
         ],
         cloud_serviceN: [
             data_type1, data_type2, data_typeN
@@ -602,10 +635,10 @@ affective|start|启动、初始化情感计算服务
         "op": "unsubscribe"
     },
     "data": {
-        cloud_service1: [   # 生物数据类型，attention、relaxation、pressure等
-            data_type1, data_typeN, # 已订阅数据，详见 实时情感云计算服务数据表 参数列
+        "sub_" + cloud_service1 + "_fields": [   # cloud_service1: 云计算服务数据类型，attention、relaxation、pressure等
+            data_type1, data_typeN, # 已订阅数据，详见情感云计算服务数据表参数列
         ]
-        cloud_serviceN: [
+        "sub_" + cloud_serviceN + "_fields": [
             data_type1, data_typeN,
         ]
     }
@@ -625,17 +658,29 @@ affective|start|启动、初始化情感计算服务
 |  | relaxation_rec | list[float] | [0, 100]*k, (k≥10) | 放松度全程记录 |
 | pressure | pressure_avg | float | [0, 100] | 压力水平平均值 |
 |  | pressure_rec | list[float] | [0, 100]*k, (k≥10) | 压力水平全程记录 |
+| pleasure | pleasure_avg | float | [0, 100] | 愉悦度平均值 |
+|  | pleasure_rec | list[float] | [0, 100]*k, (k≥10) | 愉悦度全程记录 |
+| arousal | arousal_avg | float | [0, 100] | 激活度平均值 |
+|  | arousal_rec | list[float] | [0, 100]*k, (k≥10) | 激活度全程记录 |
+| sleep | sleep_curve| list[float] | [0, 100]*k, (k≥20) | 睡眠曲线，横坐标为8s一个点。连续描绘整个小睡过程的睡眠程度。该值越小表示越接近深睡；该值越大表示越接近清醒
+|  | sleep_point| int | [0, +∞) | 入睡点时间轴索引，用于标记入睡点。对应睡眠曲线数组的下标，表示那个数据点用户入睡
+|  | sleep_latency| int | [0, +∞) | 入睡用时，单位秒
+|  | awake_duration| int | [0, +∞) | 清醒时长，单位秒
+|  | light_duration| int | [0, +∞) | 浅睡时长，单位秒
+|  | deep_duration| int | [0, +∞) | 深睡时长，单位秒
 
 **Request** 
 
 ```Python
 {
-    "services": "affective"
+    "services": "affective",
     "op": "report",
-    "kwargs": [
-        cloud_service1, # 云计算服务数据类型，attention、relaxation、pressure等
-        cloud_serviceN
-    ]
+    "kwargs": {
+        "cloud_services": [
+            cloud_service1, # 云计算服务数据类型，attention、relaxation、pressure等
+            cloud_serviceN
+        ]
+    }
 }
 ```
 
@@ -651,7 +696,7 @@ affective|start|启动、初始化情感计算服务
     },
     "data": {
         cloud_service1: {   # 生物数据类型，attention、relaxation、pressure等
-            data_type1: data1,  # 数据类型、数据包 详见 情感云计算服务数据报表
+            data_type1: data1,  # 数据类型、数据包 详见情感云计算服务数据报表
             data_typeN: dataN,
         },
         cloud_serviceN: {
@@ -669,12 +714,14 @@ affective|start|启动、初始化情感计算服务
 
 ```Python
 {
-    "services": "affective"
+    "services": "affective",
     "op": "finish",
-    "kwargs": [
-        cloud_service1, # 生物数据类型，attention、relaxation、pressure等
-        cloud_serviceN
-    ]
+    "kwargs": {
+        cloud_services: [
+            cloud_service1, # 生物数据类型，attention、relaxation、pressure等
+            cloud_serviceN
+        ]
+    }
 }
 ```
 
@@ -688,10 +735,12 @@ affective|start|启动、初始化情感计算服务
         "services": "affective",
         "op": "finish"
     },
-    "data": [
-        cloud_service1, # 生物数据类型，attention、relaxation、pressure等
-        cloud_serviceN
-    ]
+    "data": {
+        "cloud_service": [
+            cloud_service1, # 生物数据类型，attention、relaxation、pressure等
+            cloud_serviceN
+        ]
+    }
 }
 ```
 

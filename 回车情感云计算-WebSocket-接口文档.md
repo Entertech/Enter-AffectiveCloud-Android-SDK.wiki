@@ -47,7 +47,7 @@
 2. 接口使用 WebSocket 协议通信
 
 ## 测试服务器地址
-wss://test.affectivecloud.com/ws/algorithm/v0.1/
+wss://server-test.affectivecloud.com/ws/algorithm/v0.1/
 
 ## 版本
 当前版本: v0.1
@@ -717,7 +717,7 @@ affective|start|启动、初始化情感计算服务
     "services": "affective",
     "op": "finish",
     "kwargs": {
-        cloud_services: [
+        "cloud_services": [
             cloud_service1, # 生物数据类型，attention、relaxation、pressure等
             cloud_serviceN
         ]
